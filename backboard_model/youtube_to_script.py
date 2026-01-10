@@ -3,6 +3,7 @@
 
 import asyncio
 import re
+import os
 from youtube_transcript_api import YouTubeTranscriptApi
 from backboard import BackboardClient
 
@@ -10,7 +11,7 @@ from backboard import BackboardClient
 # CONFIGURATION
 # =============================================================================
 
-BACKBOARD_API_KEY = "YOUR_API_KEY"
+BACKBOARD_API_KEY = os.getenv("BACKBOARD_API_KEY", "YOUR_API_KEY")
 MODEL_NAME = "claude-sonnet-4-20250514"  # Best for instruction-following + synthesis
 
 SYSTEM_PROMPT = """You are a professional scriptwriter and content synthesizer.
@@ -216,7 +217,7 @@ async def youtube_to_script(video_url: str, user_focus: str) -> str:
 
 async def main():
     # Pedagogy-focused script generation
-    video_url = "https://www.youtube.com/watch?v=lTxn2BuqyzU"
+    video_url = "https://www.youtube.com/watch?v=GKetIwxaenA"
     user_focus = "Focus specifically on pedagogy - extract all teaching methods, instructional techniques, learning strategies, and educational approaches mentioned in this video."
 
     script = await youtube_to_script(video_url, user_focus)
