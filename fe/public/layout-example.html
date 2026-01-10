@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video++ Script Output Layout</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #1e1e1e;
+      color: #cccccc;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 48px;
+      background-color: #252526;
+      border-bottom: 1px solid #3e3e42;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+
+    .video-url {
+      color: #cccccc;
+      font-size: 14px;
+    }
+
+    .export-btn {
+      background-color: #007acc;
+      color: white;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: 'Poppins', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .export-btn:hover {
+      background-color: #005a9e;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Script Panel */
+    .script-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #3e3e42;
+    }
+
+    .panel-header {
+      height: 32px;
+      background-color: #252526;
+      border-bottom: 1px solid #3e3e42;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+    }
+
+    .panel-title {
+      color: #cccccc;
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+    }
+
+    .script-content {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    /* Script Styling */
+    .script-container {
+      max-width: 800px;
+    }
+
+    h1.script-title {
+      color: #4ec9b0;
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #4ec9b0;
+    }
+
+    h2.section-title {
+      color: #569cd6;
+      font-size: 20px;
+      font-weight: 600;
+      margin-top: 32px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h2.section-title::before {
+      content: '';
+      width: 4px;
+      height: 20px;
+      background-color: #569cd6;
+      border-radius: 2px;
+    }
+
+    h3.subsection-title {
+      color: #9cdcfe;
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 20px;
+      margin-bottom: 12px;
+    }
+
+    .script-paragraph {
+      color: #cccccc;
+      line-height: 1.7;
+      margin-bottom: 12px;
+    }
+
+    .highlight {
+      color: #dcdcaa;
+      font-weight: 600;
+    }
+
+    .script-list {
+      margin: 16px 0;
+      padding-left: 24px;
+    }
+
+    .script-list li {
+      color: #cccccc;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+
+    .script-list li::marker {
+      color: #4ec9b0;
+    }
+
+    .numbered-list {
+      list-style-type: decimal;
+    }
+
+    .numbered-list li::marker {
+      color: #569cd6;
+      font-weight: 600;
+    }
+
+    /* Example Card */
+    .example-card {
+      background-color: #2d2d30;
+      border-radius: 8px;
+      padding: 16px;
+      margin: 16px 0;
+      border-left: 4px solid #4ec9b0;
+    }
+
+    .example-title {
+      color: #4ec9b0;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    /* Key Takeaway Box */
+    .takeaway-box {
+      background: linear-gradient(135deg, rgba(78, 201, 176, 0.1) 0%, rgba(86, 156, 214, 0.1) 100%);
+      border: 1px solid rgba(78, 201, 176, 0.3);
+      border-radius: 8px;
+      padding: 20px;
+      margin: 24px 0;
+    }
+
+    .takeaway-title {
+      color: #4ec9b0;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Chat Panel */
+    .chat-panel {
+      width: 380px;
+      background-color: #252526;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      background-color: #1e1e1e;
+    }
+
+    .message {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+
+    .user-message {
+      background-color: #2d2d30;
+      border-left: 3px solid #007acc;
+    }
+
+    .ai-message {
+      background-color: #1a3a1a;
+      border-left: 3px solid #4ec9b0;
+    }
+
+    .message-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: white;
+    }
+
+    .user-avatar {
+      background-color: #007acc;
+    }
+
+    .ai-avatar {
+      background-color: #4ec9b0;
+    }
+
+    .message-text {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .message-time {
+      font-size: 11px;
+      color: #808080;
+      margin-top: 8px;
+    }
+
+    /* Input Box */
+    .chat-input {
+      padding: 16px;
+      border-top: 1px solid #3e3e42;
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      background-color: #3c3c3c;
+      border: 1px solid #3e3e42;
+      border-radius: 4px;
+      padding: 10px 16px;
+      color: #cccccc;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+    }
+
+    .chat-input input:focus {
+      outline: none;
+      border-color: #007acc;
+      background-color: #1e1e1e;
+    }
+
+    .send-btn {
+      background-color: #007acc;
+      color: white;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 4px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .send-btn:hover {
+      background-color: #ecf39e;
+    }
+
+    .export-buttons {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+    }
+
+    .pdf-btn {
+      background-color: #d63384;
+    }
+
+    .pdf-btn:hover {
+      background-color: #a61e5c;
+    }
+
+    /* PDF Export Styles */
+    @media print {
+      body {
+        background-color: white !important;
+        color: #1e1e1e !important;
+      }
+
+      .top-bar, .chat-panel, .panel-header {
+        display: none !important;
+      }
+
+      .main-content {
+        display: block !important;
+      }
+
+      .script-panel {
+        border: none !important;
+      }
+
+      .script-content {
+        padding: 0 !important;
+        background-color: white !important;
+      }
+
+      h1.script-title {
+        color: #0d6efd !important;
+        border-bottom-color: #0d6efd !important;
+      }
+
+      h2.section-title {
+        color: #0d6efd !important;
+      }
+
+      h2.section-title::before {
+        background-color: #0d6efd !important;
+      }
+
+      h3.subsection-title {
+        color: #495057 !important;
+      }
+
+      .script-paragraph, .script-list li {
+        color: #212529 !important;
+      }
+
+      .highlight {
+        color: #d63384 !important;
+      }
+
+      .example-card {
+        background-color: #f8f9fa !important;
+        border-left-color: #0d6efd !important;
+      }
+
+      .example-title {
+        color: #0d6efd !important;
+      }
+
+      .takeaway-box {
+        background: #f8f9fa !important;
+        border-color: #0d6efd !important;
+      }
+
+      .takeaway-title {
+        color: #0d6efd !important;
+      }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span class="video-url">https://www.youtube.com/watch?v=GKetIwxaenA</span>
+    <div class="export-buttons">
+      <button class="export-btn" onclick="exportJSON()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      JSON
+    </button>
+    <button class="export-btn pdf-btn" onclick="exportPDF()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <!-- Script Panel -->
+    <div class="script-panel">
+      <div class="panel-header">
+        <span class="panel-title">Generated Script</span>
+      </div>
+      <div class="script-content">
+        <div class="script-container">
+          <h1 class="script-title">Teaching Long Multiplication: Pedagogical Methods</h1>
+
+          <h2 class="section-title">Introduction</h2>
+          <p class="script-paragraph">
+            This video demonstrates effective <span class="highlight">pedagogical techniques</span> for teaching long multiplication, progressing from simple to complex examples while maintaining student engagement.
+          </p>
+
+          <h2 class="section-title">Core Teaching Methods</h2>
+
+          <h3 class="subsection-title">1. Progressive Difficulty Scaffolding</h3>
+          <p class="script-paragraph">
+            The instructor uses a <span class="highlight">graduated complexity approach</span>, starting with accessible problems before advancing to challenging ones:
+          </p>
+
+          <div class="example-card">
+            <div class="example-title">Progression Path:</div>
+            <ul class="script-list">
+              <li><strong>Level 1:</strong> 39 × 8 (single digit multiplier)</li>
+              <li><strong>Level 2:</strong> 56 × 9 (incremental challenge)</li>
+              <li><strong>Level 3:</strong> 46 × 27 (two-digit × two-digit)</li>
+              <li><strong>Level 4:</strong> 369 × 43 (three-digit introduction)</li>
+              <li><strong>Level 5:</strong> 759 × 438 (full complexity)</li>
+            </ul>
+          </div>
+
+          <h3 class="subsection-title">2. Active Learning Integration</h3>
+          <p class="script-paragraph">
+            The video incorporates <span class="highlight">student participation prompts</span> throughout:
+          </p>
+          <ul class="script-list">
+            <li>"Go ahead and try that one"</li>
+            <li>"Feel free to pause the video and work on it"</li>
+            <li>"You can try it yourself first"</li>
+          </ul>
+
+          <h3 class="subsection-title">3. Error Prevention Techniques</h3>
+          <p class="script-paragraph">
+            Proactive guidance prevents common mistakes:
+          </p>
+          <ul class="script-list">
+            <li>Explicit reminders about writing zeros</li>
+            <li>Step-by-step carrying demonstrations</li>
+            <li>Additional examples when confusion is anticipated</li>
+          </ul>
+
+          <div class="takeaway-box">
+            <div class="takeaway-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ec9b0" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                <path d="M2 17l10 5 10-5"></path>
+                <path d="M2 12l10 5 10-5"></path>
+              </svg>
+              Key Pedagogical Takeaways
+            </div>
+            <ol class="script-list numbered-list">
+              <li><strong>Scaffolded Learning:</strong> Start simple, build complexity gradually</li>
+              <li><strong>Interactive Engagement:</strong> Pause points for practice</li>
+              <li><strong>Explicit Process:</strong> Break every step down clearly</li>
+              <li><strong>Anticipate Confusion:</strong> Provide extra examples proactively</li>
+              <li><strong>Consistent Structure:</strong> Same method across all difficulty levels</li>
+            </ol>
+          </div>
+
+          <h2 class="section-title">Conclusion</h2>
+          <p class="script-paragraph">
+            This instructional approach transforms complex mathematical concepts into <span class="highlight">manageable, sequential learning experiences</span>. The combination of demonstration, practice opportunities, and strategic progression creates multiple pathways for student success.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Panel -->
+    <div class="chat-panel">
+      <div class="panel-header">
+        <span class="panel-title">Chat History</span>
+      </div>
+      <div class="chat-messages">
+        <div class="message user-message">
+          <div class="message-header">
+            <div class="avatar user-avatar">U</div>
+          </div>
+          <div class="message-text">Extract all pedagogy and teaching methods as a script</div>
+          <div class="message-time">12:15 PM</div>
+        </div>
+        <div class="message ai-message">
+          <div class="message-header">
+            <div class="avatar ai-avatar">AI</div>
+          </div>
+          <div class="message-text">Based on the provided transcript, I've extracted the pedagogy and teaching methods...</div>
+          <div class="message-time">12:15 PM</div>
+        </div>
+      </div>
+      <div class="chat-input">
+        <input type="text" placeholder="Ask about the video...">
+        <button class="send-btn">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function exportPDF() {
+      const element = document.querySelector('.script-container');
+      const opt = {
+        margin: [0.75, 0.75, 0.75, 0.75],
+        filename: 'video-script-' + new Date().toISOString().split('T')[0] + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        },
+        jsPDF: {
+          unit: 'in',
+          format: 'letter',
+          orientation: 'portrait'
+        },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+
+      // Clone and style for PDF
+      const clone = element.cloneNode(true);
+      clone.style.backgroundColor = '#ffffff';
+      clone.style.padding = '20px';
+      clone.style.color = '#212529';
+
+      // Update colors for print
+      clone.querySelectorAll('.script-title').forEach(el => {
+        el.style.color = '#0d6efd';
+        el.style.borderBottomColor = '#0d6efd';
+      });
+      clone.querySelectorAll('.section-title').forEach(el => {
+        el.style.color = '#0d6efd';
+      });
+      clone.querySelectorAll('.subsection-title').forEach(el => {
+        el.style.color = '#495057';
+      });
+      clone.querySelectorAll('.script-paragraph, .script-list li').forEach(el => {
+        el.style.color = '#212529';
+      });
+      clone.querySelectorAll('.highlight').forEach(el => {
+        el.style.color = '#d63384';
+      });
+      clone.querySelectorAll('.example-card').forEach(el => {
+        el.style.backgroundColor = '#f8f9fa';
+        el.style.borderLeftColor = '#0d6efd';
+      });
+      clone.querySelectorAll('.example-title').forEach(el => {
+        el.style.color = '#0d6efd';
+      });
+      clone.querySelectorAll('.takeaway-box').forEach(el => {
+        el.style.background = '#f8f9fa';
+        el.style.borderColor = '#0d6efd';
+      });
+      clone.querySelectorAll('.takeaway-title').forEach(el => {
+        el.style.color = '#0d6efd';
+      });
+
+      html2pdf().set(opt).from(clone).save();
+    }
+
+    function exportJSON() {
+      const scriptContent = document.querySelector('.script-container').innerText;
+      const exportData = {
+        videoUrl: 'https://www.youtube.com/watch?v=GKetIwxaenA',
+        script: scriptContent,
+        exportedAt: new Date().toISOString()
+      };
+
+      const dataStr = JSON.stringify(exportData, null, 2);
+      const dataBlob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'video-script-' + new Date().toISOString().split('T')[0] + '.json';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

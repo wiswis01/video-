@@ -130,7 +130,7 @@ function Video() {
     }
   }
 
-  const handleExport = () => {
+  const handleExportJSON = () => {
     const exportData = {
       videoUrl,
       messages,
@@ -143,11 +143,38 @@ function Video() {
     const url = URL.createObjectURL(dataBlob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `video-chat-export-${new Date().toISOString().split('T')[0]}.json`
+    link.download = `video-script-${new Date().toISOString().split('T')[0]}.json`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
+  }
+
+  const handleExportPDF = () => {
+    const element = document.getElementById('script-output')
+    if (!element) return
+
+    // Load html2pdf from CDN if not already loaded
+    if (!window.html2pdf) {
+      const script = document.createElement('script')
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+      script.onload = () => generatePDF(element)
+      document.head.appendChild(script)
+    } else {
+      generatePDF(element)
+    }
+  }
+
+  const generatePDF = (element) => {
+    const opt = {
+      margin: [0.75, 0.75, 0.75, 0.75],
+      filename: `video-script-${new Date().toISOString().split('T')[0]}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+    }
+
+    window.html2pdf().set(opt).from(element).save()
   }
 
   return (
@@ -169,30 +196,57 @@ function Video() {
         <span style={{ color: '#cccccc', fontSize: '14px' }}>
           {videoUrl || 'No video URL'}
         </span>
-        <button
-          onClick={handleExport}
-          className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
-          style={{
-            backgroundColor: '#007acc',
-            color: '#ffffff',
-            fontFamily: "'Poppins', sans-serif",
-            border: 'none',
-            fontSize: '13px'
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.backgroundColor = '#005a9e'
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.backgroundColor = '#007acc'
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Export
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px' }}>
+          <button
+            onClick={handleExportJSON}
+            className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
+            style={{
+              backgroundColor: '#007acc',
+              color: '#ffffff',
+              fontFamily: "'Poppins', sans-serif",
+              border: 'none',
+              fontSize: '13px'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.backgroundColor = '#005a9e'
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.backgroundColor = '#007acc'
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            JSON
+          </button>
+          <button
+            onClick={handleExportPDF}
+            className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
+            style={{
+              backgroundColor: '#d63384',
+              color: '#ffffff',
+              fontFamily: "'Poppins', sans-serif",
+              border: 'none',
+              fontSize: '13px'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.backgroundColor = '#a61e5c'
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.backgroundColor = '#d63384'
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            PDF
+          </button>
+        </div>
       </div>
 
       {/* Main Content Area */}
@@ -217,6 +271,7 @@ function Video() {
             </span>
           </div>
           <div
+            id="script-output"
             className="flex-1 p-4 overflow-y-auto space-y-4"
             style={{ color: '#cccccc' }}
           >
