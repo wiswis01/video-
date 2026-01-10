@@ -26,6 +26,25 @@ function Video() {
     }
   }
 
+  const handleExport = () => {
+    const exportData = {
+      videoUrl,
+      messages,
+      exportedAt: new Date().toISOString()
+    }
+    
+    const dataStr = JSON.stringify(exportData, null, 2)
+    const dataBlob = new Blob([dataStr], { type: 'application/json' })
+    const url = URL.createObjectURL(dataBlob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `video-chat-export-${new Date().toISOString().split('T')[0]}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div 
       className="h-screen flex flex-col"
@@ -36,7 +55,7 @@ function Video() {
     >
       {/* Top Bar */}
       <div 
-        className="h-12 flex items-center px-4 border-b"
+        className="h-12 flex items-center justify-between px-4 border-b"
         style={{ 
           backgroundColor: '#252526',
           borderColor: '#3e3e42'
@@ -45,6 +64,30 @@ function Video() {
         <span style={{ color: '#cccccc', fontSize: '14px' }}>
           {videoUrl || 'No video URL'}
         </span>
+        <button
+          onClick={handleExport}
+          className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
+          style={{
+            backgroundColor: '#007acc',
+            color: '#ffffff',
+            fontFamily: "'Poppins', sans-serif",
+            border: 'none',
+            fontSize: '13px'
+          }}
+          onMouseEnter={(e) => {
+            e.target.style.backgroundColor = '#005a9e'
+          }}
+          onMouseLeave={(e) => {
+            e.target.style.backgroundColor = '#007acc'
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Export
+        </button>
       </div>
 
       {/* Main Content Area */}
