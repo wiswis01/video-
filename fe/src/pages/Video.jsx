@@ -13,10 +13,16 @@ function Video() {
   const [loading, setLoading] = useState(false)
   const [isResumed, setIsResumed] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
+  const [isDrawing, setIsDrawing] = useState(false)
+  const [drawColor, setDrawColor] = useState('#4ec9b0')
+  const [brushSize, setBrushSize] = useState(3)
   const messagesEndRef = useRef(null)
   const outputEndRef = useRef(null)
   const inputRef = useRef(null)
   const videoAddedRef = useRef(false)
+  const canvasRef = useRef(null)
+  const isDrawingRef = useRef(false)
+  const videoContainerRef = useRef(null)
 
   // Extract YouTube video ID from URL
   const getYouTubeVideoId = (url) => {
@@ -534,6 +540,90 @@ function Video() {
     pptx.writeFile({ fileName: `video-script-${new Date().toISOString().split('T')[0]}.pptx` })
   }
 
+  // Drawing functionality - resize canvas to match container
+  useEffect(() => {
+    const updateCanvasSize = () => {
+      const canvas = canvasRef.current
+      const container = videoContainerRef.current
+      if (!canvas || !container) return
+
+      const rect = container.getBoundingClientRect()
+      canvas.width = rect.width
+      canvas.height = rect.height
+      
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+      }
+    }
+
+    updateCanvasSize()
+    window.addEventListener('resize', updateCanvasSize)
+    return () => window.removeEventListener('resize', updateCanvasSize)
+  }, [outputs, isDrawing])
+
+  const startDrawing = (e) => {
+    if (!isDrawing) return
+    e.preventDefault()
+    isDrawingRef.current = true
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const rect = canvas.getBoundingClientRect()
+    const clientX = e.clientX || (e.touches && e.touches[0]?.clientX)
+    const clientY = e.clientY || (e.touches && e.touches[0]?.clientY)
+    if (!clientX || !clientY) return
+
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+
+    const ctx = canvas.getContext('2d')
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+  }
+
+  const draw = (e) => {
+    if (!isDrawingRef.current || !isDrawing) return
+    e.preventDefault()
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const rect = canvas.getBoundingClientRect()
+    const clientX = e.clientX || (e.touches && e.touches[0]?.clientX)
+    const clientY = e.clientY || (e.touches && e.touches[0]?.clientY)
+    if (!clientX || !clientY) return
+
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+
+    const ctx = canvas.getContext('2d')
+    ctx.strokeStyle = drawColor
+    ctx.lineWidth = brushSize
+    ctx.lineTo(x, y)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+  }
+
+  const stopDrawing = (e) => {
+    if (e) e.preventDefault()
+    isDrawingRef.current = false
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    ctx.beginPath()
+  }
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+  }
+
+  const colors = ['#4ec9b0', '#ff6b6b', '#4dabf7', '#ffd43b', '#51cf66', '#ff922b', '#ffffff', '#000000']
+
   return (
     <div
       className="h-screen flex flex-col"
@@ -754,20 +844,48 @@ function Video() {
               outputs.map((output) => (
                 <div key={output.id} className="space-y-3">
                   {output.type === 'video' && output.videoId ? (
-                    // Video embed fills container
+                    // Video embed fills container with drawing overlay
                     <div className="rounded overflow-hidden w-full" style={{ backgroundColor: '#252526' }}>
-                      <div className="p-3 border-b" style={{ borderColor: '#3e3e42' }}>
-                        <p style={{ color: '#4ec9b0', fontSize: '12px', fontWeight: 500 }}>
-                          VIDEO EMBED
-                        </p>
-                        <p
-                          className="mt-1 text-xs truncate"
-                          style={{ color: '#808080' }}
+                      <div className="p-3 border-b flex items-center justify-between" style={{ borderColor: '#3e3e42' }}>
+                        <div className="flex-1 min-w-0">
+                          <p style={{ color: '#4ec9b0', fontSize: '12px', fontWeight: 500 }}>
+                            VIDEO EMBED
+                          </p>
+                          <p
+                            className="mt-1 text-xs truncate"
+                            style={{ color: '#808080' }}
+                          >
+                            {output.url}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => setIsDrawing(!isDrawing)}
+                          className="ml-3 px-3 py-1.5 rounded text-xs font-medium transition-all"
+                          style={{
+                            backgroundColor: isDrawing ? '#4ec9b0' : '#3e3e42',
+                            color: isDrawing ? '#1e1e1e' : '#cccccc',
+                            border: 'none',
+                            cursor: 'pointer'
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!isDrawing) {
+                              e.target.style.backgroundColor = '#4e4e52'
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!isDrawing) {
+                              e.target.style.backgroundColor = '#3e3e42'
+                            }
+                          }}
                         >
-                          {output.url}
-                        </p>
+                          {isDrawing ? '✏️ Drawing' : '✏️ Draw'}
+                        </button>
                       </div>
-                      <div className="relative" style={{ paddingBottom: '56.25%', height: 0 }}>
+                      <div 
+                        ref={videoContainerRef}
+                        className="relative" 
+                        style={{ paddingBottom: '56.25%', height: 0 }}
+                      >
                         <iframe
                           className="absolute top-0 left-0 w-full h-full"
                           src={`https://www.youtube.com/embed/${output.videoId}`}
@@ -775,8 +893,79 @@ function Video() {
                           frameBorder="0"
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                           allowFullScreen
+                          style={{ pointerEvents: isDrawing ? 'none' : 'auto' }}
                         ></iframe>
+                        <canvas
+                          ref={canvasRef}
+                          className="absolute top-0 left-0 w-full h-full"
+                          style={{
+                            cursor: isDrawing ? 'crosshair' : 'default',
+                            pointerEvents: isDrawing ? 'auto' : 'none',
+                            zIndex: 10
+                          }}
+                          onMouseDown={startDrawing}
+                          onMouseMove={draw}
+                          onMouseUp={stopDrawing}
+                          onMouseLeave={stopDrawing}
+                          onTouchStart={startDrawing}
+                          onTouchMove={draw}
+                          onTouchEnd={stopDrawing}
+                        />
                       </div>
+                      {isDrawing && (
+                        <div className="p-3 border-t flex items-center gap-3 flex-wrap" style={{ borderColor: '#3e3e42', backgroundColor: '#2d2d30' }}>
+                          <div className="flex items-center gap-2">
+                            <span style={{ color: '#cccccc', fontSize: '11px', fontWeight: 500 }}>Color:</span>
+                            <div className="flex gap-1.5">
+                              {colors.map((color) => (
+                                <button
+                                  key={color}
+                                  onClick={() => setDrawColor(color)}
+                                  className="w-6 h-6 rounded-full border-2 transition-all"
+                                  style={{
+                                    backgroundColor: color,
+                                    borderColor: drawColor === color ? '#4ec9b0' : '#3e3e42',
+                                    cursor: 'pointer',
+                                    boxShadow: drawColor === color ? '0 0 0 2px rgba(78, 201, 176, 0.3)' : 'none'
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span style={{ color: '#cccccc', fontSize: '11px', fontWeight: 500 }}>Size:</span>
+                            <input
+                              type="range"
+                              min="1"
+                              max="10"
+                              value={brushSize}
+                              onChange={(e) => setBrushSize(parseInt(e.target.value))}
+                              className="w-20"
+                              style={{ cursor: 'pointer' }}
+                            />
+                            <span style={{ color: '#808080', fontSize: '11px', minWidth: '20px' }}>{brushSize}px</span>
+                          </div>
+                          <button
+                            onClick={clearCanvas}
+                            className="px-3 py-1.5 rounded text-xs font-medium transition-all"
+                            style={{
+                              backgroundColor: '#3e3e42',
+                              color: '#cccccc',
+                              border: 'none',
+                              cursor: 'pointer',
+                              marginLeft: 'auto'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.target.style.backgroundColor = '#4e4e52'
+                            }}
+                            onMouseLeave={(e) => {
+                              e.target.style.backgroundColor = '#3e3e42'
+                            }}
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
                       <div className="p-2" style={{ borderTop: '1px solid #3e3e42' }}>
                         <p style={{ color: '#808080', fontSize: '11px' }}>
                           {new Date(output.timestamp).toLocaleString()}
