@@ -58,9 +58,10 @@ async def analyze_video(request: AnalyzeRequest):
 
         # 2. Fetch transcript
         try:
-            transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-            # Join all parts into a single string
-            transcript_text = " ".join([item['text'] for item in transcript_list])
+            api = YouTubeTranscriptApi()
+            transcript = api.fetch(video_id)
+            # Join all parts into a single string (v1.2.3+ uses .text attribute)
+            transcript_text = " ".join([snippet.text for snippet in transcript])
         except Exception as e:
              raise HTTPException(status_code=400, detail=f"Failed to fetch transcript: {str(e)}")
 
