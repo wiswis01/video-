@@ -284,7 +284,7 @@ function Video() {
       container.appendChild(answerText)
     }
 
-    // Check if html2pdf is loaded
+    // Check if html2pdf is loaded dynamically to avoid bundle size increase
     if (!window.html2pdf) {
       const script = document.createElement('script')
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
@@ -295,21 +295,26 @@ function Video() {
     }
   }
 
+  // Generates a PDF for a single AI response (User Question + AI Answer)
+  // Does NOT include the video thumbnail for single exports per user request
   const generateSinglePDF = (container, output) => {
-    // Generate PDF
+    // Generate PDF using html2pdf
+    // Use high quality JPEG for any images, identifying clean white background
     const opt = {
       margin: [0.5, 0.5, 0.5, 0.5],
       filename: `ai-response-${output.id}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true }, // useCORS for YouTube thumbnail
+      html2canvas: { scale: 2, useCORS: true }, // useCORS is critical for loading external images (like YouTube thumbnails if we added them)
       jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
     }
 
     window.html2pdf().set(opt).from(container).save().then(() => {
+      // Clean up the temporary container from the DOM
       document.body.removeChild(container)
     })
   }
 
+  // Entry point for global PDF export (full chat history)
   const startGlobalPDFExport = () => {
     // Load html2pdf from CDN if not already loaded
     if (!window.html2pdf) {
@@ -322,6 +327,9 @@ function Video() {
     }
   }
 
+  // REFACTORED: Creates a clean, "white paper" style PDF from the state data
+  // Instead of cloning the dark UI, we build a fresh white DOM structure
+  // This ensures better readability and consistent styling for printing
   const generateGlobalPDF = () => {
     // Create a temporary container for PDF generation
     const container = document.createElement('div')
@@ -451,6 +459,7 @@ function Video() {
     pptx.subject = videoUrl || 'Video Analysis'
 
     // Get AI outputs (analysis and chat responses)
+    // We filter for only the text content, ignoring the video embed blocks for slides
     const aiOutputs = outputs.filter(o => o.type === 'analysis' || o.type === 'chat_response')
     if (aiOutputs.length === 0) {
       alert('No AI responses to export')
