@@ -1,13 +1,18 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
+import { useLocation } from 'react-router-dom'
 import { addMessage } from '../store/videoSlice'
 
 function Video() {
   const { videoUrl, messages } = useSelector((state) => state.video)
   const dispatch = useDispatch()
+  const location = useLocation()
   const [inputValue, setInputValue] = useState('')
+  const [threadId, setThreadId] = useState(null)
+  const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
+  const initialized = useRef(false)
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -15,14 +20,85 @@ function Video() {
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, loading])
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    const initChat = async () => {
+      if (initialized.current || !videoUrl || !location.state?.prompt) return
+      initialized.current = true
+
+      const prompt = location.state.prompt
+
+      // Add user's initial prompt to chat
+      dispatch(addMessage({ text: prompt, type: 'user' }))
+
+      setLoading(true)
+      try {
+        const response = await fetch('http://localhost:8000/analyze', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            url: videoUrl,
+            user_prompt: prompt,
+          }),
+        })
+
+        const data = await response.json()
+        if (response.ok) {
+          setThreadId(data.thread_id)
+          dispatch(addMessage({ text: data.response, type: 'ai' }))
+        } else {
+          dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to analyze video"), type: 'ai' }))
+        }
+      } catch (error) {
+        dispatch(addMessage({ text: "Error connecting to server. Please ensure backend is running.", type: 'ai' }))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    initChat()
+  }, [videoUrl, location.state, dispatch])
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (inputValue.trim()) {
-      dispatch(addMessage(inputValue.trim()))
+      const message = inputValue.trim()
+      dispatch(addMessage({ text: message, type: 'user' }))
       setInputValue('')
       inputRef.current?.focus()
+
+      if (!threadId) {
+        dispatch(addMessage({ text: "Error: No active conversation thread.", type: 'ai' }))
+        return
+      }
+
+      setLoading(true)
+      try {
+        const response = await fetch('http://localhost:8000/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            thread_id: threadId,
+            message: message,
+          }),
+        })
+
+        const data = await response.json()
+        if (response.ok) {
+          dispatch(addMessage({ text: data.response, type: 'ai' }))
+        } else {
+          dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to get response"), type: 'ai' }))
+        }
+      } catch (error) {
+        dispatch(addMessage({ text: "Error connecting to server.", type: 'ai' }))
+      } finally {
+        setLoading(false)
+      }
     }
   }
 
@@ -32,7 +108,7 @@ function Video() {
       messages,
       exportedAt: new Date().toISOString()
     }
-    
+
     const dataStr = JSON.stringify(exportData, null, 2)
     const dataBlob = new Blob([dataStr], { type: 'application/json' })
     const url = URL.createObjectURL(dataBlob)
@@ -46,17 +122,17 @@ function Video() {
   }
 
   return (
-    <div 
+    <div
       className="h-screen flex flex-col"
-      style={{ 
+      style={{
         backgroundColor: '#1e1e1e',
         fontFamily: "'Poppins', sans-serif"
       }}
     >
       {/* Top Bar */}
-      <div 
+      <div
         className="h-12 flex items-center justify-between px-4 border-b"
-        style={{ 
+        style={{
           backgroundColor: '#252526',
           borderColor: '#3e3e42'
         }}
@@ -93,16 +169,16 @@ function Video() {
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left Side - Output Box */}
-        <div 
+        <div
           className="flex-1 flex flex-col border-r"
-          style={{ 
+          style={{
             backgroundColor: '#1e1e1e',
             borderColor: '#3e3e42'
           }}
         >
-          <div 
+          <div
             className="h-8 flex items-center px-4 border-b"
-            style={{ 
+            style={{
               backgroundColor: '#252526',
               borderColor: '#3e3e42'
             }}
@@ -111,7 +187,7 @@ function Video() {
               OUTPUT
             </span>
           </div>
-          <div 
+          <div
             className="flex-1 p-4 overflow-y-auto"
             style={{ color: '#cccccc' }}
           >
@@ -129,16 +205,16 @@ function Video() {
         </div>
 
         {/* Right Side - Chat */}
-        <div 
+        <div
           className="w-96 flex flex-col"
-          style={{ 
+          style={{
             backgroundColor: '#252526'
           }}
         >
           {/* Chat History Header */}
-          <div 
+          <div
             className="h-8 flex items-center px-4 border-b"
-            style={{ 
+            style={{
               backgroundColor: '#2d2d30',
               borderColor: '#3e3e42'
             }}
@@ -149,7 +225,7 @@ function Video() {
           </div>
 
           {/* Messages Area */}
-          <div 
+          <div
             className="flex-1 overflow-y-auto p-4 space-y-3"
             style={{ backgroundColor: '#1e1e1e' }}
           >
@@ -159,43 +235,55 @@ function Video() {
               </p>
             ) : (
               messages.map((message) => (
-                <div 
+                <div
                   key={message.id}
                   className="p-3 rounded"
-                  style={{ 
+                  style={{
                     backgroundColor: '#2d2d30',
-                    borderLeft: '3px solid #007acc'
+                    borderLeft: `3px solid ${message.type === 'user' ? '#007acc' : '#4ec9b0'}`
                   }}
                 >
                   <div className="flex items-start gap-2">
-                    <div 
+                    <div
                       className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: '#007acc' }}
+                      style={{ backgroundColor: message.type === 'user' ? '#007acc' : '#4ec9b0' }}
                     >
-                      <span style={{ color: '#ffffff', fontSize: '10px' }}>U</span>
+                      <span style={{ color: '#ffffff', fontSize: '10px' }}>
+                        {message.type === 'user' ? 'U' : 'AI'}
+                      </span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word' }}>
+                      <p style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
                         {message.text}
                       </p>
-                      <p 
+                      <p
                         className="mt-1"
                         style={{ color: '#808080', fontSize: '11px' }}
                       >
-                        {new Date(message.timestamp).toLocaleTimeString()}
+                        {message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}
                       </p>
                     </div>
                   </div>
                 </div>
               ))
             )}
+            {loading && (
+              <div className="p-3 rounded" style={{ backgroundColor: '#2d2d30', borderLeft: '3px solid #4ec9b0' }}>
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#4ec9b0' }}>
+                    <span style={{ color: '#ffffff', fontSize: '10px' }}>...</span>
+                  </div>
+                  <p style={{ color: '#cccccc', fontSize: '14px' }}>Analyzing...</p>
+                </div>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
 
           {/* Input Box */}
-          <div 
+          <div
             className="border-t p-4"
-            style={{ 
+            style={{
               backgroundColor: '#252526',
               borderColor: '#3e3e42'
             }}
@@ -223,22 +311,25 @@ function Video() {
                   e.target.style.borderColor = '#3e3e42'
                   e.target.style.backgroundColor = '#3c3c3c'
                 }}
+                disabled={loading}
               />
               <button
                 type="submit"
                 className="px-6 py-2 rounded font-medium transition-all"
                 style={{
-                  backgroundColor: '#007acc',
+                  backgroundColor: loading ? '#444' : '#007acc',
                   color: '#ffffff',
                   fontFamily: "'Poppins', sans-serif",
                   fontSize: '14px',
-                  border: 'none'
+                  border: 'none',
+                  cursor: loading ? 'not-allowed' : 'pointer'
                 }}
+                disabled={loading}
                 onMouseEnter={(e) => {
-                  e.target.style.backgroundColor = '#005a9e'
+                  if (!loading) e.target.style.backgroundColor = '#005a9e'
                 }}
                 onMouseLeave={(e) => {
-                  e.target.style.backgroundColor = '#007acc'
+                  if (!loading) e.target.style.backgroundColor = '#007acc'
                 }}
               >
                 Send

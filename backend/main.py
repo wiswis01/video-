@@ -3,11 +3,23 @@ import re
 import uuid
 import shutil
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from youtube_transcript_api import YouTubeTranscriptApi
 from backboard import BackboardClient
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Data Models
 class AnalyzeRequest(BaseModel):
@@ -71,6 +83,8 @@ async def analyze_video(request: AnalyzeRequest):
 
         # 4. Initialize BackboardClient
         # Expects environment variables for configuration
+        # You can set the API key in the environment variable 'BACKBOARD_API_KEY'
+        # OR pass it directly: BackboardClient(api_key="your_api_key_here")
         client = BackboardClient() 
 
         # 5. Create Thread

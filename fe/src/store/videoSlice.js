@@ -13,9 +13,14 @@ const videoSlice = createSlice({
       state.videoUrl = action.payload
     },
     addMessage: (state, action) => {
+      const { text, type } = typeof action.payload === 'string'
+        ? { text: action.payload, type: 'user' }
+        : action.payload
+
       state.messages.push({
         id: Date.now(),
-        text: action.payload,
+        text,
+        type: type || 'user',
         timestamp: new Date().toISOString(),
       })
     },
