@@ -1,5 +1,6 @@
 fastapi
 uvicorn
 youtube-transcript-api
-backboard-sß
+backboard-sdk
+backboard
 python-dotenv

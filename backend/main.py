@@ -1,5 +1,8 @@
 import os
 import re
+import json
+from datetime import datetime
+from typing import List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -40,6 +43,70 @@ class AnalyzeResponse(BaseModel):
 class ChatRequest(BaseModel):
     thread_id: str
     message: str
+
+class ResumeRequest(BaseModel):
+    thread_id: str
+    message: str
+
+class ThreadInfo(BaseModel):
+    thread_id: str
+    video_url: str
+    video_id: str
+    title: Optional[str] = None
+    created_at: str
+    last_used: str
+
+# Thread history storage
+THREADS_FILE = "thread_history.json"
+
+def load_thread_history() -> List[dict]:
+    """Load thread history from file."""
+    if os.path.exists(THREADS_FILE):
+        try:
+            with open(THREADS_FILE, "r") as f:
+                return json.load(f)
+        except:
+            return []
+    return []
+
+def save_thread_history(threads: List[dict]):
+    """Save thread history to file."""
+    with open(THREADS_FILE, "w") as f:
+        json.dump(threads, f, indent=2)
+
+def add_thread_to_history(thread_id: str, video_url: str, video_id: str, title: str = None):
+    """Add a new thread to history."""
+    threads = load_thread_history()
+    now = datetime.now().isoformat()
+
+    # Check if thread already exists
+    for t in threads:
+        if t["thread_id"] == thread_id:
+            t["last_used"] = now
+            save_thread_history(threads)
+            return
+
+    threads.insert(0, {
+        "thread_id": thread_id,
+        "video_url": video_url,
+        "video_id": video_id,
+        "title": title or f"Video {video_id}",
+        "created_at": now,
+        "last_used": now
+    })
+
+    # Keep only last 20 threads
+    threads = threads[:20]
+    save_thread_history(threads)
+
+def update_thread_last_used(thread_id: str):
+    """Update last_used timestamp for a thread."""
+    threads = load_thread_history()
+    for t in threads:
+        if t["thread_id"] == thread_id:
+            t["last_used"] = datetime.now().isoformat()
+            save_thread_history(threads)
+            return
 
 # Helper to extract video ID
 def extract_video_id(url: str) -> str:
@@ -122,12 +189,61 @@ FOCUS: {request.user_prompt}"""
 
         ai_response_text = response.content if hasattr(response, 'content') else str(response)
 
+        # Save thread to history
+        add_thread_to_history(
+            thread_id=str(thread.thread_id),
+            video_url=request.url,
+            video_id=video_id,
+            title=request.user_prompt[:50] if request.user_prompt else None
+        )
+
         return AnalyzeResponse(response=ai_response_text, thread_id=str(thread.thread_id))
 
     except HTTPException as he:
         raise he
     except Exception as e:
         logger.exception("Unexpected error in analyze_video")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/threads")
+async def get_threads():
+    """Get list of saved thread history."""
+    threads = load_thread_history()
+    return {"threads": threads}
+
+@app.delete("/threads/{thread_id}")
+async def delete_thread(thread_id: str):
+    """Delete a thread from history."""
+    threads = load_thread_history()
+    threads = [t for t in threads if t["thread_id"] != thread_id]
+    save_thread_history(threads)
+    return {"success": True}
+
+@app.post("/resume")
+async def resume_thread(request: ResumeRequest):
+    """Resume an existing thread with a new message."""
+    logger.info(f"Resuming thread: {request.thread_id}")
+    try:
+        api_key = os.getenv("BACKBOARD_API_KEY")
+        if not api_key:
+            raise HTTPException(status_code=500, detail="BACKBOARD_API_KEY not found")
+
+        client = BackboardClient(api_key=api_key)
+
+        response = await client.add_message(
+            thread_id=request.thread_id,
+            content=request.message,
+            stream=False
+        )
+
+        ai_response_text = response.content if hasattr(response, 'content') else str(response)
+
+        # Update last used timestamp
+        update_thread_last_used(request.thread_id)
+
+        return {"response": ai_response_text, "thread_id": request.thread_id}
+    except Exception as e:
+        logger.exception("Error resuming thread")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/chat")

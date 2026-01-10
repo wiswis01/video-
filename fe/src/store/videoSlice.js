@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit'
 
 const initialState = {
   videoUrl: '',
+  threadId: null,
   messages: [],
   outputs: [],
 }
@@ -12,6 +13,9 @@ const videoSlice = createSlice({
   reducers: {
     setVideoUrl: (state, action) => {
       state.videoUrl = action.payload
+    },
+    setThreadId: (state, action) => {
+      state.threadId = action.payload
     },
     addMessage: (state, action) => {
       const { text, type } = typeof action.payload === 'string'
@@ -45,5 +49,5 @@ const videoSlice = createSlice({
   },
 })
 
-export const { setVideoUrl, addMessage, clearMessages, addOutput, clearOutputs } = videoSlice.actions
+export const { setVideoUrl, setThreadId, addMessage, clearMessages, addOutput, clearOutputs } = videoSlice.actions
 export default videoSlice.reducer
