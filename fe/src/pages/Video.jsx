@@ -114,7 +114,7 @@ function Video() {
 
           if (response.ok) {
             setThreadId(data.thread_id)
-            dispatch(addOutput({ type: 'analysis', content: data.response }))
+            dispatch(addOutput({ type: 'analysis', content: data.response, prompt: message }))
           } else {
             console.error('Init API Error:', data)
             const errorDetail = data.detail || "Failed to analyze video"
@@ -173,7 +173,7 @@ function Video() {
 
         if (response.ok) {
           // Route chat responses to the Output panel as well
-          dispatch(addOutput({ type: 'chat_response', content: data.response }))
+          dispatch(addOutput({ type: 'chat_response', content: data.response, prompt: message }))
         } else {
           console.error('Chat API Error:', data)
           const errorDetail = data.detail || "Failed to get response"
@@ -215,30 +215,205 @@ function Video() {
   }
 
   const handleExportPDF = () => {
-    const element = document.getElementById('script-output')
-    if (!element) return
+    startGlobalPDFExport()
+  }
 
+  const handleExportSinglePDF = (output) => {
+    // Create a temporary container for PDF generation
+    const container = document.createElement('div')
+    container.style.padding = '20px'
+    container.style.color = '#000000'
+    container.style.background = '#ffffff'
+    document.body.appendChild(container)
+
+    container.style.background = '#ffffff'
+    document.body.appendChild(container)
+
+    // Add User Question
+    const questionHeader = document.createElement('h3')
+    questionHeader.innerText = 'User Question:'
+    questionHeader.style.color = '#007acc'
+    container.appendChild(questionHeader)
+
+    const questionText = document.createElement('p')
+    questionText.innerText = output.prompt || 'Analysis Request'
+    questionText.style.marginBottom = '20px'
+    container.appendChild(questionText)
+
+    // Add AI Answer
+    const answerHeader = document.createElement('h3')
+    answerHeader.innerText = 'AI Answer:'
+    answerHeader.style.color = '#4ec9b0'
+    container.appendChild(answerHeader)
+
+    // Render Markdown content to HTML string (simple approach for now)
+    // For better markdown support in PDF, we'd need to render ReactMarkdown to a string/element
+    // safely. Here we'll just put the text content for simplicity or clone the existing DOM node if available.
+
+    // Attempt to find the rendered markdown in the DOM
+    const renderedContent = document.getElementById(`output-content-${output.id}`)
+    if (renderedContent) {
+      const clone = renderedContent.cloneNode(true)
+      // Fix styles for PDF (white background)
+      clone.style.color = '#000000'
+      // Adjust any white prose text to black
+      const allElements = clone.querySelectorAll('*')
+      allElements.forEach(el => {
+        el.style.color = '#000000'
+      })
+      container.appendChild(clone)
+    } else {
+      const answerText = document.createElement('div')
+      answerText.innerText = output.content
+      container.appendChild(answerText)
+    }
+
+    // Check if html2pdf is loaded
+    if (!window.html2pdf) {
+      const script = document.createElement('script')
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+      script.onload = () => generateSinglePDF(container, output)
+      document.head.appendChild(script)
+    } else {
+      generateSinglePDF(container, output)
+    }
+  }
+
+  const generateSinglePDF = (container, output) => {
+    // Generate PDF
+    const opt = {
+      margin: [0.5, 0.5, 0.5, 0.5],
+      filename: `ai-response-${output.id}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true }, // useCORS for YouTube thumbnail
+      jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+    }
+
+    window.html2pdf().set(opt).from(container).save().then(() => {
+      document.body.removeChild(container)
+    })
+  }
+
+  const startGlobalPDFExport = () => {
     // Load html2pdf from CDN if not already loaded
     if (!window.html2pdf) {
       const script = document.createElement('script')
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
-      script.onload = () => generatePDF(element)
+      script.onload = () => generateGlobalPDF()
       document.head.appendChild(script)
     } else {
-      generatePDF(element)
+      generateGlobalPDF()
     }
   }
 
-  const generatePDF = (element) => {
+  const generateGlobalPDF = () => {
+    // Create a temporary container for PDF generation
+    const container = document.createElement('div')
+    container.style.padding = '20px'
+    container.style.color = '#000000'
+    container.style.background = '#ffffff'
+    container.style.width = '800px' // Fixed width for consistency
+    document.body.appendChild(container)
+
+    // Add Title
+    const title = document.createElement('h1')
+    title.innerText = 'Video Script Analysis'
+    title.style.textAlign = 'center'
+    title.style.color = '#333'
+    title.style.marginBottom = '10px'
+    container.appendChild(title)
+
+    const subTitle = document.createElement('p')
+    subTitle.innerText = `Source: ${videoUrl || 'Unknown'}`
+    subTitle.style.textAlign = 'center'
+    subTitle.style.color = '#666'
+    subTitle.style.fontSize = '12px'
+    subTitle.style.marginBottom = '30px'
+    container.appendChild(subTitle)
+
+    // Iterate through outputs and build clean DOM
+    outputs.forEach(output => {
+      const itemContainer = document.createElement('div')
+      itemContainer.style.marginBottom = '30px'
+      itemContainer.style.borderBottom = '1px solid #eee'
+      itemContainer.style.paddingBottom = '20px'
+
+      if (output.type === 'video' && output.videoId) {
+        // Video Thumbnail
+        const img = document.createElement('img')
+        img.src = `https://img.youtube.com/vi/${output.videoId}/hqdefault.jpg`
+        img.style.width = '100%'
+        img.style.maxWidth = '500px'
+        img.style.display = 'block'
+        img.style.margin = '0 auto 10px auto'
+        itemContainer.appendChild(img)
+
+        const caption = document.createElement('p')
+        caption.innerText = `Video: ${output.url}`
+        caption.style.textAlign = 'center'
+        caption.style.fontSize = '12px'
+        caption.style.color = '#666'
+        itemContainer.appendChild(caption)
+      } else {
+        // Q&A
+        if (output.prompt) {
+          const qHeader = document.createElement('h3')
+          qHeader.innerText = 'User Question:'
+          qHeader.style.color = '#007acc'
+          qHeader.style.fontSize = '14px'
+          qHeader.style.marginTop = '0'
+          itemContainer.appendChild(qHeader)
+
+          const qText = document.createElement('p')
+          qText.innerText = output.prompt
+          qText.style.fontSize = '13px'
+          qText.style.marginBottom = '10px'
+          itemContainer.appendChild(qText)
+        }
+
+        const aHeader = document.createElement('h3')
+        aHeader.innerText = 'AI Answer:'
+        aHeader.style.color = '#4ec9b0'
+        aHeader.style.fontSize = '14px'
+        aHeader.style.marginTop = '0'
+        itemContainer.appendChild(aHeader)
+
+        // Content - Attempting to clone rendered markdown if available for formatting,
+        // else falling back to plain text.
+        const renderedContent = document.getElementById(`output-content-${output.id}`)
+        if (renderedContent) {
+          const clone = renderedContent.cloneNode(true)
+          // Remove the timestamp if it was cloned
+          const timestamp = clone.querySelector('p.text-xs.text-gray-500') || clone.querySelector('p[style*="color: #808080"]')
+          if (timestamp) timestamp.remove()
+
+          // Fix styles for PDF (override dark mode)
+          const allElements = clone.querySelectorAll('*')
+          allElements.forEach(el => {
+            el.style.color = '#000000'
+          })
+          clone.style.color = '#000000'
+          itemContainer.appendChild(clone)
+        } else {
+          const aText = document.createElement('div')
+          aText.innerText = output.content
+          itemContainer.appendChild(aText)
+        }
+      }
+      container.appendChild(itemContainer)
+    })
+
     const opt = {
-      margin: [0.75, 0.75, 0.75, 0.75],
+      margin: [0.5, 0.5, 0.5, 0.5],
       filename: `video-script-${new Date().toISOString().split('T')[0]}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, backgroundColor: '#ffffff' },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true },
       jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
     }
 
-    window.html2pdf().set(opt).from(element).save()
+    window.html2pdf().set(opt).from(container).save().then(() => {
+      document.body.removeChild(container)
+    })
   }
 
   const handleExportPPT = () => {
@@ -491,12 +666,25 @@ function Video() {
                     </div>
                   ) : (
                     <div
-                      className="p-4 rounded"
+                      className="p-4 rounded group relative"
                       style={{
                         backgroundColor: '#2d2d30',
                         borderLeft: '3px solid #4ec9b0'
                       }}
                     >
+                      <button
+                        onClick={() => handleExportSinglePDF(output)}
+                        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded bg-[#3e3e42] hover:bg-[#4e4e52]"
+                        title="Export this response as PDF"
+                        style={{ border: 'none', cursor: 'pointer' }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#cccccc" strokeWidth="2">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                          <polyline points="14 2 14 8 20 8"></polyline>
+                          <line x1="16" y1="13" x2="8" y2="13"></line>
+                          <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                      </button>
                       <div className="flex items-start gap-2">
                         <div
                           className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
@@ -504,7 +692,7 @@ function Video() {
                         >
                           <span style={{ color: '#1e1e1e', fontSize: '10px', fontWeight: 'bold' }}>O</span>
                         </div>
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1 min-w-0" id={`output-content-${output.id}`}>
                           {/* Use ReactMarkdown to render structured AI responses (headers, lists, etc.) */}
                           <div style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word' }}>
                             <ReactMarkdown>{output.content}</ReactMarkdown>

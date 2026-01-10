@@ -36,6 +36,7 @@ const videoSlice = createSlice({
         content: payload.content || payload,
         videoId: payload.videoId || null,
         url: payload.url || null,
+        prompt: payload.prompt || null,
         timestamp: payload.timestamp || new Date().toISOString(),
       })
     },
