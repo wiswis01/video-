@@ -30,7 +30,7 @@ OUTPUT FORMAT:
 - Title/Hook
 - Main sections with headers
 - Key takeaways
-- Call-to-action (if applicable)
+
 """
 
 

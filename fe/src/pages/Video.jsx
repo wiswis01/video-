@@ -259,9 +259,9 @@ function Video() {
     pptx.title = 'Video Script'
     pptx.subject = videoUrl || 'Video Analysis'
 
-    // Get AI messages only
-    const aiMessages = messages.filter(m => m.type === 'ai')
-    if (aiMessages.length === 0) {
+    // Get AI outputs (analysis and chat responses)
+    const aiOutputs = outputs.filter(o => o.type === 'analysis' || o.type === 'chat_response')
+    if (aiOutputs.length === 0) {
       alert('No AI responses to export')
       return
     }
@@ -284,9 +284,9 @@ function Video() {
       align: 'center'
     })
 
-    // Parse each AI message into slides
-    aiMessages.forEach((msg) => {
-      const text = msg.text || ''
+    // Parse each AI output into slides
+    aiOutputs.forEach((output) => {
+      const text = output.content || ''
       const lines = text.split('\n').filter(l => l.trim())
 
       // Split into chunks for multiple slides if needed
