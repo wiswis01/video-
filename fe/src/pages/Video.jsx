@@ -1,26 +1,54 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { useLocation } from 'react-router-dom'
-import { addMessage } from '../store/videoSlice'
+import { addMessage, addOutput } from '../store/videoSlice'
 
 function Video() {
-  const { videoUrl, messages } = useSelector((state) => state.video)
+  const { videoUrl, messages, outputs } = useSelector((state) => state.video)
   const dispatch = useDispatch()
   const location = useLocation()
   const [inputValue, setInputValue] = useState('')
   const [threadId, setThreadId] = useState(null)
   const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef(null)
+  const outputEndRef = useRef(null)
   const inputRef = useRef(null)
   const initialized = useRef(false)
+  const videoAddedRef = useRef(false)
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  // Extract YouTube video ID from URL
+  const getYouTubeVideoId = (url) => {
+    if (!url) return null
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/
+    const match = url.match(regExp)
+    return (match && match[2].length === 11) ? match[2] : null
+  }
+
+  const videoId = getYouTubeVideoId(videoUrl)
+
+  const scrollToBottom = (ref) => {
+    ref?.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
   useEffect(() => {
-    scrollToBottom()
+    scrollToBottom(messagesEndRef)
   }, [messages, loading])
+
+  useEffect(() => {
+    scrollToBottom(outputEndRef)
+  }, [outputs])
+
+  // Add video to outputs when videoUrl is set
+  useEffect(() => {
+    if (videoUrl && videoId && !videoAddedRef.current) {
+      dispatch(addOutput({ type: 'video', videoId, url: videoUrl }))
+      videoAddedRef.current = true
+    }
+    // Reset when videoUrl changes
+    if (!videoUrl) {
+      videoAddedRef.current = false
+    }
+  }, [videoUrl, videoId, dispatch])
 
   useEffect(() => {
     const initChat = async () => {
@@ -106,6 +134,7 @@ function Video() {
     const exportData = {
       videoUrl,
       messages,
+      outputs,
       exportedAt: new Date().toISOString()
     }
 
@@ -188,19 +217,78 @@ function Video() {
             </span>
           </div>
           <div
-            className="flex-1 p-4 overflow-y-auto"
+            className="flex-1 p-4 overflow-y-auto space-y-4"
             style={{ color: '#cccccc' }}
           >
-            <div className="space-y-2">
-              {videoUrl ? (
-                <div>
-                  <p className="mb-2" style={{ color: '#4ec9b0' }}>Video URL loaded:</p>
-                  <p className="text-sm" style={{ color: '#ce9178' }}>{videoUrl}</p>
+            {outputs.length === 0 ? (
+              <p style={{ color: '#808080', fontSize: '14px', textAlign: 'center', marginTop: '2rem' }}>
+                No outputs yet. Enter a video URL to get started!
+              </p>
+            ) : (
+              outputs.map((output) => (
+                <div key={output.id} className="space-y-3">
+                  {output.type === 'video' && output.videoId ? (
+                    <div className="rounded overflow-hidden" style={{ backgroundColor: '#252526' }}>
+                      <div className="p-3 border-b" style={{ borderColor: '#3e3e42' }}>
+                        <p style={{ color: '#4ec9b0', fontSize: '12px', fontWeight: 500 }}>
+                          VIDEO EMBED
+                        </p>
+                        <p
+                          className="mt-1 text-xs truncate"
+                          style={{ color: '#808080' }}
+                        >
+                          {output.url}
+                        </p>
+                      </div>
+                      <div className="relative" style={{ paddingBottom: '56.25%', height: 0 }}>
+                        <iframe
+                          className="absolute top-0 left-0 w-full h-full"
+                          src={`https://www.youtube.com/embed/${output.videoId}`}
+                          title="YouTube video player"
+                          frameBorder="0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        ></iframe>
+                      </div>
+                      <div className="p-2" style={{ borderTop: '1px solid #3e3e42' }}>
+                        <p style={{ color: '#808080', fontSize: '11px' }}>
+                          {new Date(output.timestamp).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className="p-4 rounded"
+                      style={{
+                        backgroundColor: '#2d2d30',
+                        borderLeft: '3px solid #4ec9b0'
+                      }}
+                    >
+                      <div className="flex items-start gap-2">
+                        <div
+                          className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
+                          style={{ backgroundColor: '#4ec9b0' }}
+                        >
+                          <span style={{ color: '#1e1e1e', fontSize: '10px', fontWeight: 'bold' }}>O</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                            {output.content}
+                          </p>
+                          <p
+                            className="mt-2"
+                            style={{ color: '#808080', fontSize: '11px' }}
+                          >
+                            {new Date(output.timestamp).toLocaleTimeString()}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <p style={{ color: '#808080' }}>No video URL provided</p>
-              )}
-            </div>
+              ))
+            )}
+            <div ref={outputEndRef} />
           </div>
         </div>
 
@@ -300,7 +388,7 @@ function Video() {
                   backgroundColor: '#3c3c3c',
                   border: '1px solid #3e3e42',
                   color: '#cccccc',
-                  fontFamily: "'Poppins', sans-serif",
+                  fontFamily: "'Poppins', sans-serif', sans-serif",
                   fontSize: '14px'
                 }}
                 onFocus={(e) => {
