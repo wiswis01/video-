@@ -12,6 +12,7 @@ function Video() {
   const [threadId, setThreadId] = useState(storedThreadId)
   const [loading, setLoading] = useState(false)
   const [isResumed, setIsResumed] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
   const messagesEndRef = useRef(null)
   const outputEndRef = useRef(null)
   const inputRef = useRef(null)
@@ -228,10 +229,12 @@ function Video() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
+    setShowExportModal(false)
   }
 
   const handleExportPDF = () => {
     startGlobalPDFExport()
+    setShowExportModal(false)
   }
 
   const handleExportSinglePDF = (output) => {
@@ -450,6 +453,7 @@ function Video() {
     } else {
       generatePPT()
     }
+    setShowExportModal(false)
   }
 
   const generatePPT = () => {
@@ -551,7 +555,7 @@ function Video() {
         </span>
         <div style={{ display: 'flex', flexDirection: 'row', gap: '8px' }}>
           <button
-            onClick={handleExportJSON}
+            onClick={() => setShowExportModal(true)}
             className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
             style={{
               backgroundColor: '#007acc',
@@ -572,59 +576,149 @@ function Video() {
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            JSON
-          </button>
-          <button
-            onClick={handleExportPDF}
-            className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
-            style={{
-              backgroundColor: '#d63384',
-              color: '#ffffff',
-              fontFamily: "'Poppins', sans-serif",
-              border: 'none',
-              fontSize: '13px'
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.backgroundColor = '#a61e5c'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.backgroundColor = '#d63384'
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
-            PDF
-          </button>
-          <button
-            onClick={handleExportPPT}
-            className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
-            style={{
-              backgroundColor: '#d35400',
-              color: '#ffffff',
-              fontFamily: "'Poppins', sans-serif",
-              border: 'none',
-              fontSize: '13px'
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.backgroundColor = '#a04000'
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.backgroundColor = '#d35400'
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-            PPT
+            Export
           </button>
         </div>
       </div>
+
+      {/* Export Modal */}
+      {showExportModal && (
+        <div
+          onClick={() => setShowExportModal(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#252526',
+              borderRadius: '8px',
+              padding: '24px',
+              minWidth: '320px',
+              border: '1px solid #3e3e42',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ color: '#cccccc', fontSize: '16px', fontWeight: 600, margin: 0 }}>
+                Export Options
+              </h3>
+              <button
+                onClick={() => setShowExportModal(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#808080',
+                  cursor: 'pointer',
+                  fontSize: '20px',
+                  padding: '0',
+                  width: '24px',
+                  height: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.color = '#cccccc'
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.color = '#808080'
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <button
+                onClick={handleExportJSON}
+                className="px-4 py-3 rounded text-sm font-medium transition-all flex items-center gap-3 w-full"
+                style={{
+                  backgroundColor: '#007acc',
+                  color: '#ffffff',
+                  fontFamily: "'Poppins', sans-serif",
+                  border: 'none',
+                  fontSize: '14px',
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#005a9e'
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#007acc'
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Export as JSON
+              </button>
+              <button
+                onClick={handleExportPDF}
+                className="px-4 py-3 rounded text-sm font-medium transition-all flex items-center gap-3 w-full"
+                style={{
+                  backgroundColor: '#d63384',
+                  color: '#ffffff',
+                  fontFamily: "'Poppins', sans-serif",
+                  border: 'none',
+                  fontSize: '14px',
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#a61e5c'
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#d63384'
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                Export as PDF
+              </button>
+              <button
+                onClick={handleExportPPT}
+                className="px-4 py-3 rounded text-sm font-medium transition-all flex items-center gap-3 w-full"
+                style={{
+                  backgroundColor: '#d35400',
+                  color: '#ffffff',
+                  fontFamily: "'Poppins', sans-serif",
+                  border: 'none',
+                  fontSize: '14px',
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#a04000'
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#d35400'
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Export as PPT
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
@@ -660,8 +754,8 @@ function Video() {
               outputs.map((output) => (
                 <div key={output.id} className="space-y-3">
                   {output.type === 'video' && output.videoId ? (
-                    // Constrain video width to max-w-lg for a smaller thumbnail look
-                    <div className="rounded overflow-hidden max-w-lg" style={{ backgroundColor: '#252526' }}>
+                    // Video embed fills container
+                    <div className="rounded overflow-hidden w-full" style={{ backgroundColor: '#252526' }}>
                       <div className="p-3 border-b" style={{ borderColor: '#3e3e42' }}>
                         <p style={{ color: '#4ec9b0', fontSize: '12px', fontWeight: 500 }}>
                           VIDEO EMBED
