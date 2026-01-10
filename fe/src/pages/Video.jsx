@@ -1,14 +1,17 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import { addMessage, addOutput } from '../store/videoSlice'
+import { useLocation } from 'react-router-dom'
+import { addMessage, addOutput, setThreadId as setStoreThreadId } from '../store/videoSlice'
 import ReactMarkdown from 'react-markdown'
 
 function Video() {
-  const { videoUrl, messages, outputs } = useSelector((state) => state.video)
+  const { videoUrl, threadId: storedThreadId, messages, outputs } = useSelector((state) => state.video)
   const dispatch = useDispatch()
+  const location = useLocation()
   const [inputValue, setInputValue] = useState('')
-  const [threadId, setThreadId] = useState(null)
+  const [threadId, setThreadId] = useState(storedThreadId)
   const [loading, setLoading] = useState(false)
+  const [isResumed, setIsResumed] = useState(false)
   const messagesEndRef = useRef(null)
   const outputEndRef = useRef(null)
   const inputRef = useRef(null)
@@ -59,6 +62,19 @@ function Video() {
       videoAddedRef.current = false
     }
   }, [videoUrl, videoId, dispatch])
+
+  // Check for resumed thread from location state
+  useEffect(() => {
+    const resumeThread = location.state?.resumeThread
+    if (resumeThread && !isResumed) {
+      setThreadId(resumeThread.thread_id)
+      setIsResumed(true)
+      dispatch(addOutput({
+        type: 'info',
+        content: `Resumed session: "${resumeThread.title}"\nYou can continue the conversation from where you left off.`
+      }))
+    }
+  }, [location.state, isResumed, dispatch])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
