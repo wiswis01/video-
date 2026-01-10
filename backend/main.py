@@ -9,6 +9,9 @@ from backboard import BackboardClient
 
 app = FastAPI()
 
+# Configuration
+BACKBOARD_API_KEY = os.getenv("BACKBOARD_API_KEY", "YOUR_API_KEY")
+
 # Data Models
 class AnalyzeRequest(BaseModel):
     url: str
@@ -48,7 +51,6 @@ def extract_video_id(url: str) -> str:
 
 @app.post("/analyze", response_model=AnalyzeResponse)
 async def analyze_video(request: AnalyzeRequest):
-    temp_filename = ""
     try:
         # 1. Extract video ID
         try:
@@ -60,55 +62,55 @@ async def analyze_video(request: AnalyzeRequest):
         try:
             api = YouTubeTranscriptApi()
             transcript = api.fetch(video_id)
-            # Join all parts into a single string (v1.2.3+ uses .text attribute)
             transcript_text = " ".join([snippet.text for snippet in transcript])
         except Exception as e:
              raise HTTPException(status_code=400, detail=f"Failed to fetch transcript: {str(e)}")
 
-        # 3. Save to temp file
-        temp_filename = f"temp_{uuid.uuid4()}.txt"
-        with open(temp_filename, "w") as f:
-            f.write(transcript_text)
+        # 3. Initialize BackboardClient
+        client = BackboardClient(api_key=BACKBOARD_API_KEY)
 
-        # 4. Initialize BackboardClient
-        # Expects environment variables for configuration
-        client = BackboardClient() 
+        # 4. Create Assistant
+        assistant = await client.create_assistant(
+            name="Video Analyzer",
+            description="Analyzes YouTube video transcripts"
+        )
 
         # 5. Create Thread
-        thread = client.threads.create()
+        thread = await client.create_thread(assistant.assistant_id)
 
-        # 6. Upload transcript
-        # Using the upload_to_thread method as requested
-        client.documents.upload_to_thread(thread_id=thread.id, file_path=temp_filename)
+        # 6. Send transcript + user prompt
+        combined_prompt = f"""Here is the video transcript:
 
-        # 7. Send user prompt
-        # We assume client.messages.create returns the response object
-        chat_response = client.messages.create(thread_id=thread.id, content=request.user_prompt)
-        
-        # Extract content (handling potential object or string return)
-        ai_response_text = chat_response.content if hasattr(chat_response, 'content') else str(chat_response)
+=== TRANSCRIPT ===
+{transcript_text}
+=== END TRANSCRIPT ===
 
-        return AnalyzeResponse(response=ai_response_text, thread_id=thread.id)
+User request: {request.user_prompt}
+"""
+        response = await client.add_message(
+            thread_id=thread.thread_id,
+            content=combined_prompt,
+            stream=False
+        )
+
+        return AnalyzeResponse(response=response.content, thread_id=str(thread.thread_id))
 
     except HTTPException as he:
         raise he
     except Exception as e:
-        # Catch-all for other errors
         raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        # 8. Clean up temp file
-        if temp_filename and os.path.exists(temp_filename):
-            os.remove(temp_filename)
 
 @app.post("/chat")
 async def chat(request: ChatRequest):
     try:
-        client = BackboardClient()
-        # Send message to existing thread
-        chat_response = client.messages.create(thread_id=request.thread_id, content=request.message)
-        
-        ai_response_text = chat_response.content if hasattr(chat_response, 'content') else str(chat_response)
-        
-        return {"response": ai_response_text}
+        client = BackboardClient(api_key=BACKBOARD_API_KEY)
+
+        response = await client.add_message(
+            thread_id=request.thread_id,
+            content=request.message,
+            stream=False
+        )
+
+        return {"response": response.content}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
