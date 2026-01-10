@@ -1,7 +1,7 @@
 import os
 import re
 import uuid
-import shutil
+import asyncio
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -36,21 +36,11 @@ class ChatRequest(BaseModel):
 
 # Helper to extract video ID
 def extract_video_id(url: str) -> str:
-    """
-    Extracts the 11-character YouTube video ID from a URL.
-    Supports standard youtube.com and youtu.be links.
-    """
-    # Regex to capture the video ID
-    # This covers:
-    # - youtube.com/watch?v=VIDEO_ID
-    # - youtu.be/VIDEO_ID
-    # - youtube.com/embed/VIDEO_ID
     regex = r"(?:v=|\/)([0-9A-Za-z_-]{11}).*"
     match = re.search(regex, url)
     if match:
         return match.group(1)
     
-    # Fallback/Safety check if the regex misses but structure is familiar 
     if "v=" in url:
         return url.split("v=")[1].split("&")[0]
     elif "youtu.be/" in url:
@@ -70,9 +60,14 @@ async def analyze_video(request: AnalyzeRequest):
 
         # 2. Fetch transcript
         try:
-            transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-            # Join all parts into a single string
-            transcript_text = " ".join([item['text'] for item in transcript_list])
+            # Using instance method as per installed version behavior
+            api = YouTubeTranscriptApi()
+            transcript = api.fetch(video_id)
+            
+            if transcript and hasattr(transcript[0], 'text'):
+                 transcript_text = " ".join([snippet.text for snippet in transcript])
+            else:
+                 transcript_text = " ".join([item['text'] for item in transcript])
         except Exception as e:
              raise HTTPException(status_code=400, detail=f"Failed to fetch transcript: {str(e)}")
 
@@ -82,45 +77,74 @@ async def analyze_video(request: AnalyzeRequest):
             f.write(transcript_text)
 
         # 4. Initialize BackboardClient
-        # Expects environment variables for configuration
-        # You can set the API key in the environment variable 'BACKBOARD_API_KEY'
-        # OR pass it directly: BackboardClient(api_key="your_api_key_here")
-        client = BackboardClient() 
+        api_key = os.getenv("BACKBOARD_API_KEY")
+        if not api_key:
+            raise HTTPException(status_code=500, detail="BACKBOARD_API_KEY not found in environment")
 
-        # 5. Create Thread
-        thread = client.threads.create()
+        client = BackboardClient(api_key=api_key)
 
-        # 6. Upload transcript
-        # Using the upload_to_thread method as requested
-        client.documents.upload_to_thread(thread_id=thread.id, file_path=temp_filename)
+        # 5. Create Assistant
+        assistant = await client.create_assistant(
+            name="Video Analyzer",
+            description="Analyzes YouTube video transcripts"
+        )
 
-        # 7. Send user prompt
-        # We assume client.messages.create returns the response object
-        chat_response = client.messages.create(thread_id=thread.id, content=request.user_prompt)
+        # 6. Create Thread
+        thread = await client.create_thread(assistant.assistant_id)
+
+        # 7. Upload transcript
+        doc = await client.upload_document_to_thread(thread_id=thread.thread_id, file_path=temp_filename)
+
+        # Poll for document processing completion
+        while True:
+            # Check status
+            # Using document_id as per model definition
+            current_doc = await client.get_document_status(document_id=doc.document_id)
+            if current_doc.status == 'completed':
+                break
+            elif current_doc.status == 'failed':
+                raise HTTPException(status_code=500, detail="Document indexing failed")
+            
+            await asyncio.sleep(0.5)
+
+        # 8. Send user prompt
+        response = await client.add_message(
+            thread_id=thread.thread_id, 
+            content=request.user_prompt,
+            stream=False
+        )
         
-        # Extract content (handling potential object or string return)
-        ai_response_text = chat_response.content if hasattr(chat_response, 'content') else str(chat_response)
+        # Extract content
+        ai_response_text = response.content if hasattr(response, 'content') else str(response)
 
-        return AnalyzeResponse(response=ai_response_text, thread_id=thread.id)
+        return AnalyzeResponse(response=ai_response_text, thread_id=str(thread.thread_id))
 
     except HTTPException as he:
         raise he
     except Exception as e:
-        # Catch-all for other errors
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        # 8. Clean up temp file
+        # 9. Clean up temp file
         if temp_filename and os.path.exists(temp_filename):
             os.remove(temp_filename)
 
 @app.post("/chat")
 async def chat(request: ChatRequest):
     try:
-        client = BackboardClient()
-        # Send message to existing thread
-        chat_response = client.messages.create(thread_id=request.thread_id, content=request.message)
+        api_key = os.getenv("BACKBOARD_API_KEY")
+        if not api_key:
+            raise HTTPException(status_code=500, detail="BACKBOARD_API_KEY not found in environment")
+            
+        client = BackboardClient(api_key=api_key)
         
-        ai_response_text = chat_response.content if hasattr(chat_response, 'content') else str(chat_response)
+        # Send message to existing thread
+        response = await client.add_message(
+            thread_id=request.thread_id, 
+            content=request.message,
+            stream=False
+        )
+        
+        ai_response_text = response.content if hasattr(response, 'content') else str(response)
         
         return {"response": ai_response_text}
     except Exception as e:
