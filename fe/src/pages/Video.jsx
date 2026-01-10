@@ -1,19 +1,16 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import { useLocation } from 'react-router-dom'
 import { addMessage, addOutput } from '../store/videoSlice'
 
 function Video() {
   const { videoUrl, messages, outputs } = useSelector((state) => state.video)
   const dispatch = useDispatch()
-  const location = useLocation()
   const [inputValue, setInputValue] = useState('')
   const [threadId, setThreadId] = useState(null)
   const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef(null)
   const outputEndRef = useRef(null)
   const inputRef = useRef(null)
-  const initialized = useRef(false)
   const videoAddedRef = useRef(false)
 
   // Extract YouTube video ID from URL
@@ -25,6 +22,18 @@ function Video() {
   }
 
   const videoId = getYouTubeVideoId(videoUrl)
+
+  // Parse markdown bold (**text**) to actual bold elements
+  const renderFormattedText = (text) => {
+    if (!text) return null
+    const parts = text.split(/(\*\*[^*]+\*\*)/g)
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={i} style={{ fontWeight: 600, color: '#ffffff' }}>{part.slice(2, -2)}</strong>
+      }
+      return part
+    })
+  }
 
   const scrollToBottom = (ref) => {
     ref?.current?.scrollIntoView({ behavior: 'smooth' })
@@ -49,80 +58,6 @@ function Video() {
       videoAddedRef.current = false
     }
   }, [videoUrl, videoId, dispatch])
-
-  useEffect(() => {
-    const initChat = async () => {
-      if (initialized.current || !videoUrl) return
-      initialized.current = true
-
-      // Use prompt from location state if available, otherwise use default
-      const prompt = location.state?.prompt || "Please analyze this video and provide a summary."
-      console.log('Using prompt:', prompt)
-
-      // Add user's initial prompt to chat
-      dispatch(addMessage({ text: prompt, type: 'user' }))
-
-      setLoading(true)
-      try {
-        const payload = {
-          url: videoUrl,
-          user_prompt: prompt,
-        }
-        console.group('Video Analysis Request')
-        console.log('Endpoint: /analyze')
-        console.log('Payload:', payload)
-
-        const response = await fetch('http://localhost:8000/analyze', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-        })
-
-        console.log('Response Status:', response.status)
-        console.log('Response Headers:', Object.fromEntries(response.headers.entries()))
-
-        let data
-        const text = await response.text()
-        console.log('Raw Response Body:', text)
-
-        try {
-          data = JSON.parse(text)
-          console.log('Parsed Response Data:', data)
-        } catch (e) {
-          console.error('Failed to parse response JSON:', e)
-          throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`)
-        }
-
-        console.groupEnd()
-
-        if (response.ok) {
-          setThreadId(data.thread_id)
-          // Dispatch to 'addOutput' to show the analysis in the Output panel instead of Chat History
-          dispatch(addOutput({ type: 'analysis', content: data.response }))
-        } else {
-          console.error('Analyze API Error:', data)
-          const errorDetail = data.detail || "Failed to analyze video"
-          dispatch(addMessage({ text: `Error (${response.status}): ${errorDetail}`, type: 'ai' }))
-        }
-      } catch (error) {
-        console.groupEnd()
-        console.error('Analyze Fetch Error:', error)
-        let errorMessage = `Error: ${error.message}`
-
-        if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-          errorMessage = "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
-        }
-
-        dispatch(addMessage({ text: errorMessage, type: 'ai' }))
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    initChat()
-  }, [videoUrl, location.state, dispatch])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -305,6 +240,95 @@ function Video() {
     window.html2pdf().set(opt).from(element).save()
   }
 
+  const handleExportPPT = () => {
+    // Load PptxGenJS from CDN if not already loaded
+    if (!window.PptxGenJS) {
+      const script = document.createElement('script')
+      script.src = 'https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js'
+      script.onload = () => generatePPT()
+      document.head.appendChild(script)
+    } else {
+      generatePPT()
+    }
+  }
+
+  const generatePPT = () => {
+    const pptx = new window.PptxGenJS()
+    pptx.author = 'Video Script Generator'
+    pptx.title = 'Video Script'
+    pptx.subject = videoUrl || 'Video Analysis'
+
+    // Get AI messages only
+    const aiMessages = messages.filter(m => m.type === 'ai')
+    if (aiMessages.length === 0) {
+      alert('No AI responses to export')
+      return
+    }
+
+    // Title slide
+    let slide = pptx.addSlide()
+    slide.addText('Video Script', {
+      x: 0.5, y: 2, w: 9, h: 1.5,
+      fontSize: 44, bold: true, color: '363636',
+      align: 'center'
+    })
+    slide.addText(videoUrl || 'Video Analysis', {
+      x: 0.5, y: 3.5, w: 9, h: 0.5,
+      fontSize: 14, color: '666666',
+      align: 'center'
+    })
+    slide.addText(new Date().toLocaleDateString(), {
+      x: 0.5, y: 4.2, w: 9, h: 0.3,
+      fontSize: 12, color: '999999',
+      align: 'center'
+    })
+
+    // Parse each AI message into slides
+    aiMessages.forEach((msg) => {
+      const text = msg.text || ''
+      const lines = text.split('\n').filter(l => l.trim())
+
+      // Split into chunks for multiple slides if needed
+      const maxLinesPerSlide = 8
+      for (let i = 0; i < lines.length; i += maxLinesPerSlide) {
+        const chunk = lines.slice(i, i + maxLinesPerSlide)
+        slide = pptx.addSlide()
+
+        // Find title (first line with ** or # or all caps)
+        let title = 'Script Content'
+        let contentStart = 0
+        if (chunk[0]) {
+          const firstLine = chunk[0].replace(/[*#]/g, '').trim()
+          if (firstLine.length < 60) {
+            title = firstLine
+            contentStart = 1
+          }
+        }
+
+        slide.addText(title, {
+          x: 0.5, y: 0.3, w: 9, h: 0.8,
+          fontSize: 28, bold: true, color: '007acc'
+        })
+
+        // Add content as bullet points
+        const bullets = chunk.slice(contentStart).map(line => ({
+          text: line.replace(/^[-*•]\s*/, '').replace(/\*\*/g, ''),
+          options: { bullet: true, fontSize: 16, color: '363636' }
+        }))
+
+        if (bullets.length > 0) {
+          slide.addText(bullets, {
+            x: 0.5, y: 1.3, w: 9, h: 4.5,
+            valign: 'top'
+          })
+        }
+      }
+    })
+
+    // Save the file
+    pptx.writeFile({ fileName: `video-script-${new Date().toISOString().split('T')[0]}.pptx` })
+  }
+
   return (
     <div
       className="h-screen flex flex-col"
@@ -373,6 +397,30 @@ function Video() {
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
             PDF
+          </button>
+          <button
+            onClick={handleExportPPT}
+            className="px-4 py-1.5 rounded text-sm font-medium transition-all flex items-center gap-2"
+            style={{
+              backgroundColor: '#d35400',
+              color: '#ffffff',
+              fontFamily: "'Poppins', sans-serif",
+              border: 'none',
+              fontSize: '13px'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.backgroundColor = '#a04000'
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.backgroundColor = '#d35400'
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+            PPT
           </button>
         </div>
       </div>
@@ -525,7 +573,7 @@ function Video() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                        {message.text}
+                        {renderFormattedText(message.text)}
                       </p>
                       <p
                         className="mt-1"

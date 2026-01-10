@@ -94,121 +94,45 @@ def clean_transcript(raw_text: str) -> str:
 
 
 # =============================================================================
-# STEP 2: BACKBOARD STATE INITIALIZATION
+# SINGLE-CALL SCRIPT GENERATION (OPTIMIZED)
 # =============================================================================
 
-async def initialize_session(
-    client: BackboardClient,
-    transcript: str,
-    video_title: str = "YouTube Video"
-) -> tuple[str, str]:
+async def youtube_to_script(video_url: str, user_focus: str) -> str:
     """
-    Initialize Backboard session with transcript in persistent memory.
-    Returns (assistant_id, thread_id)
+    Complete pipeline: YouTube URL -> Focused Script (single API call)
     """
+    client = BackboardClient(api_key=BACKBOARD_API_KEY)
 
-    # Create a dedicated assistant for this video
+    # Fetch transcript
+    transcript = fetch_transcript(video_url)
+
+    # Create assistant and thread
     assistant = await client.create_assistant(
-        name=f"Script Generator: {video_title[:50]}",
+        name="Script Generator",
         description="Generates focused scripts from video transcripts"
     )
-
-    # Create a thread (stateful session)
     thread = await client.create_thread(assistant.assistant_id)
 
-    # Initialize state by sending transcript + system prompt
-    # This embeds the transcript in Backboard's persistent memory
-    initialization_message = f"""
-{SYSTEM_PROMPT}
+    # Single combined prompt
+    prompt = f"""{SYSTEM_PROMPT}
 
-=== VIDEO TRANSCRIPT ===
+=== TRANSCRIPT ===
 {transcript}
-=== END TRANSCRIPT ===
-
-I have loaded the transcript into memory. I will now wait for the user's
-specific focus angle before generating the script.
-"""
-
-    # Send initialization (don't need response, just establishing state)
-    await client.add_message(
-        thread_id=thread.thread_id,
-        content=initialization_message,
-        llm_provider="anthropic",
-        model_name=MODEL_NAME,
-        stream=False
-    )
-
-    return assistant.assistant_id, thread.thread_id
-
-
-# =============================================================================
-# STEP 3: USER-FOCUSED SCRIPT GENERATION
-# =============================================================================
-
-async def generate_script(
-    client: BackboardClient,
-    thread_id: str,
-    user_focus: str
-) -> str:
-    """
-    Generate a script based on user's specific angle.
-    The transcript is already in the thread's persistent memory.
-    """
-
-    user_query = f"""
-Based on the transcript I provided, generate a polished script with the following focus:
+=== END ===
 
 USER FOCUS: {user_focus}
 
-Remember:
-- ONLY include information from the transcript
-- Structure it as a professional script
-- Ignore parts of the transcript that don't relate to the focus
-- Make it engaging and well-organized
-"""
+Generate the script now."""
 
     response = await client.add_message(
-        thread_id=thread_id,
-        content=user_query,
+        thread_id=thread.thread_id,
+        content=prompt,
         llm_provider="anthropic",
         model_name=MODEL_NAME,
         stream=False
     )
 
     return response.content
-
-
-# =============================================================================
-# MAIN ORCHESTRATION
-# =============================================================================
-
-async def youtube_to_script(video_url: str, user_focus: str) -> str:
-    """
-    Complete pipeline: YouTube URL -> Focused Script
-    """
-
-    # Initialize Backboard client
-    client = BackboardClient(api_key=BACKBOARD_API_KEY)
-
-    # Step 1: Ingest transcript
-    print(f"Fetching transcript from: {video_url}")
-    transcript = fetch_transcript(video_url)
-    print(f"Transcript length: {len(transcript.split())} words")
-
-    # Step 2: Initialize stateful session with transcript
-    print("Initializing Backboard session...")
-    assistant_id, thread_id = await initialize_session(
-        client,
-        transcript,
-        video_title=video_url  # Could extract actual title via yt-dlp
-    )
-    print(f"Session ready: {thread_id}")
-
-    # Step 3: Generate script with user focus
-    print(f"Generating script with focus: {user_focus}")
-    script = await generate_script(client, thread_id, user_focus)
-
-    return script
 
 
 # =============================================================================
