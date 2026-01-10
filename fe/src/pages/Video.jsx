@@ -52,10 +52,11 @@ function Video() {
 
   useEffect(() => {
     const initChat = async () => {
-      if (initialized.current || !videoUrl || !location.state?.prompt) return
+      if (initialized.current || !videoUrl) return
       initialized.current = true
 
-      const prompt = location.state.prompt
+      // Use prompt from location state if available, otherwise use default
+      const prompt = location.state?.prompt || "Please analyze this video and provide a summary."
 
       // Add user's initial prompt to chat
       dispatch(addMessage({ text: prompt, type: 'user' }))
@@ -81,7 +82,10 @@ function Video() {
           dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to analyze video"), type: 'ai' }))
         }
       } catch (error) {
-        dispatch(addMessage({ text: "Error connecting to server. Please ensure backend is running.", type: 'ai' }))
+        const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
+          ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+          : `Error: ${error.message}`
+        dispatch(addMessage({ text: errorMessage, type: 'ai' }))
       } finally {
         setLoading(false)
       }
@@ -98,8 +102,42 @@ function Video() {
       setInputValue('')
       inputRef.current?.focus()
 
+      // If no threadId exists, initialize the conversation first
       if (!threadId) {
-        dispatch(addMessage({ text: "Error: No active conversation thread.", type: 'ai' }))
+        if (!videoUrl) {
+          dispatch(addMessage({ text: "Error: No video URL provided.", type: 'ai' }))
+          return
+        }
+
+        setLoading(true)
+        try {
+          // Initialize with the user's first message as the prompt
+          const response = await fetch('http://localhost:8000/analyze', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              url: videoUrl,
+              user_prompt: message,
+            }),
+          })
+
+          const data = await response.json()
+          if (response.ok) {
+            setThreadId(data.thread_id)
+            dispatch(addMessage({ text: data.response, type: 'ai' }))
+          } else {
+            dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to analyze video"), type: 'ai' }))
+          }
+        } catch (error) {
+          const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
+            ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+            : `Error: ${error.message}`
+          dispatch(addMessage({ text: errorMessage, type: 'ai' }))
+        } finally {
+          setLoading(false)
+        }
         return
       }
 
@@ -123,7 +161,10 @@ function Video() {
           dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to get response"), type: 'ai' }))
         }
       } catch (error) {
-        dispatch(addMessage({ text: "Error connecting to server.", type: 'ai' }))
+        const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
+          ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+          : `Error: ${error.message}`
+        dispatch(addMessage({ text: errorMessage, type: 'ai' }))
       } finally {
         setLoading(false)
       }
