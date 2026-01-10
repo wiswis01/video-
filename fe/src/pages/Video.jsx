@@ -57,34 +57,64 @@ function Video() {
 
       // Use prompt from location state if available, otherwise use default
       const prompt = location.state?.prompt || "Please analyze this video and provide a summary."
+      console.log('Using prompt:', prompt)
 
       // Add user's initial prompt to chat
       dispatch(addMessage({ text: prompt, type: 'user' }))
 
       setLoading(true)
       try {
+        const payload = {
+          url: videoUrl,
+          user_prompt: prompt,
+        }
+        console.group('Video Analysis Request')
+        console.log('Endpoint: /analyze')
+        console.log('Payload:', payload)
+
         const response = await fetch('http://localhost:8000/analyze', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            url: videoUrl,
-            user_prompt: prompt,
-          }),
+          body: JSON.stringify(payload),
         })
 
-        const data = await response.json()
+        console.log('Response Status:', response.status)
+        console.log('Response Headers:', Object.fromEntries(response.headers.entries()))
+
+        let data
+        const text = await response.text()
+        console.log('Raw Response Body:', text)
+
+        try {
+          data = JSON.parse(text)
+          console.log('Parsed Response Data:', data)
+        } catch (e) {
+          console.error('Failed to parse response JSON:', e)
+          throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`)
+        }
+
+        console.groupEnd()
+
         if (response.ok) {
           setThreadId(data.thread_id)
-          dispatch(addMessage({ text: data.response, type: 'ai' }))
+          // Dispatch to 'addOutput' to show the analysis in the Output panel instead of Chat History
+          dispatch(addOutput({ type: 'analysis', content: data.response }))
         } else {
-          dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to analyze video"), type: 'ai' }))
+          console.error('Analyze API Error:', data)
+          const errorDetail = data.detail || "Failed to analyze video"
+          dispatch(addMessage({ text: `Error (${response.status}): ${errorDetail}`, type: 'ai' }))
         }
       } catch (error) {
-        const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
-          ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
-          : `Error: ${error.message}`
+        console.groupEnd()
+        console.error('Analyze Fetch Error:', error)
+        let errorMessage = `Error: ${error.message}`
+
+        if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+          errorMessage = "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+        }
+
         dispatch(addMessage({ text: errorMessage, type: 'ai' }))
       } finally {
         setLoading(false)
@@ -110,30 +140,58 @@ function Video() {
         }
 
         setLoading(true)
+        console.group('Video Chat Init Request')
+        console.log('Endpoint: /analyze (init)')
+        console.log('Prompt:', message)
+
         try {
           // Initialize with the user's first message as the prompt
+          const payload = {
+            url: videoUrl,
+            user_prompt: message,
+          }
+          console.log('Payload:', payload)
+
           const response = await fetch('http://localhost:8000/analyze', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-              url: videoUrl,
-              user_prompt: message,
-            }),
+            body: JSON.stringify(payload),
           })
 
-          const data = await response.json()
+          console.log('Response Status:', response.status)
+
+          let data
+          const text = await response.text()
+          console.log('Raw Response Body:', text)
+
+          try {
+            data = JSON.parse(text)
+            console.log('Parsed Response Data:', data)
+          } catch (e) {
+            console.error('Failed to parse init response JSON:', e)
+            throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`)
+          }
+
+          console.groupEnd()
+
           if (response.ok) {
             setThreadId(data.thread_id)
-            dispatch(addMessage({ text: data.response, type: 'ai' }))
+            dispatch(addOutput({ type: 'analysis', content: data.response }))
           } else {
-            dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to analyze video"), type: 'ai' }))
+            console.error('Init API Error:', data)
+            const errorDetail = data.detail || "Failed to analyze video"
+            dispatch(addMessage({ text: `Error (${response.status}): ${errorDetail}`, type: 'ai' }))
           }
         } catch (error) {
-          const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
-            ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
-            : `Error: ${error.message}`
+          console.groupEnd()
+          console.error('Init Fetch Error:', error)
+          let errorMessage = `Error: ${error.message}`
+
+          if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            errorMessage = "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+          }
           dispatch(addMessage({ text: errorMessage, type: 'ai' }))
         } finally {
           setLoading(false)
@@ -142,28 +200,57 @@ function Video() {
       }
 
       setLoading(true)
+      console.group('Chat Request')
+      console.log('Endpoint: /chat')
+      console.log('Thread ID:', threadId)
+
       try {
+        const payload = {
+          thread_id: threadId,
+          message: message,
+        }
+        console.log('Payload:', payload)
+
         const response = await fetch('http://localhost:8000/chat', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            thread_id: threadId,
-            message: message,
-          }),
+          body: JSON.stringify(payload),
         })
 
-        const data = await response.json()
+        console.log('Response Status:', response.status)
+
+        let data
+        const text = await response.text()
+        console.log('Raw Response Body:', text)
+
+        try {
+          data = JSON.parse(text)
+          console.log('Parsed Response Data:', data)
+        } catch (e) {
+          console.error('Failed to parse chat response JSON:', e)
+          throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}...`)
+        }
+
+        console.groupEnd()
+
         if (response.ok) {
-          dispatch(addMessage({ text: data.response, type: 'ai' }))
+          // Route chat responses to the Output panel as well
+          dispatch(addOutput({ type: 'chat_response', content: data.response }))
         } else {
-          dispatch(addMessage({ text: "Error: " + (data.detail || "Failed to get response"), type: 'ai' }))
+          console.error('Chat API Error:', data)
+          const errorDetail = data.detail || "Failed to get response"
+          dispatch(addMessage({ text: `Error (${response.status}): ${errorDetail}`, type: 'ai' }))
         }
       } catch (error) {
-        const errorMessage = error.message.includes('Failed to fetch') || error.message.includes('NetworkError')
-          ? "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
-          : `Error: ${error.message}`
+        console.groupEnd()
+        console.error('Chat Fetch Error:', error)
+        let errorMessage = `Error: ${error.message}`
+
+        if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+          errorMessage = "Error connecting to server. Please ensure the backend is running on http://localhost:8000"
+        }
         dispatch(addMessage({ text: errorMessage, type: 'ai' }))
       } finally {
         setLoading(false)
