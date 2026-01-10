@@ -84,7 +84,7 @@ function Landing() {
               fontFamily: "'Poppins', sans-serif"
             }}
           >
-            Adding to your Video Experience
+            Recreating your Video Experience
           </p>
         </div>
         
