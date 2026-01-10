@@ -3,6 +3,7 @@ import { createSlice } from '@reduxjs/toolkit'
 const initialState = {
   videoUrl: '',
   messages: [],
+  outputs: [],
 }
 
 const videoSlice = createSlice({
@@ -22,8 +23,22 @@ const videoSlice = createSlice({
     clearMessages: (state) => {
       state.messages = []
     },
+    addOutput: (state, action) => {
+      const payload = action.payload
+      state.outputs.push({
+        id: Date.now(),
+        type: payload.type || 'text',
+        content: payload.content || payload,
+        videoId: payload.videoId || null,
+        url: payload.url || null,
+        timestamp: payload.timestamp || new Date().toISOString(),
+      })
+    },
+    clearOutputs: (state) => {
+      state.outputs = []
+    },
   },
 })
 
-export const { setVideoUrl, addMessage, clearMessages } = videoSlice.actions
+export const { setVideoUrl, addMessage, clearMessages, addOutput, clearOutputs } = videoSlice.actions
 export default videoSlice.reducer
