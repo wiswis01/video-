@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { addMessage, addOutput } from '../store/videoSlice'
+import ReactMarkdown from 'react-markdown'
 
 function Video() {
   const { videoUrl, messages, outputs } = useSelector((state) => state.video)
@@ -459,7 +460,8 @@ function Video() {
               outputs.map((output) => (
                 <div key={output.id} className="space-y-3">
                   {output.type === 'video' && output.videoId ? (
-                    <div className="rounded overflow-hidden" style={{ backgroundColor: '#252526' }}>
+                    // Constrain video width to max-w-lg for a smaller thumbnail look
+                    <div className="rounded overflow-hidden max-w-lg" style={{ backgroundColor: '#252526' }}>
                       <div className="p-3 border-b" style={{ borderColor: '#3e3e42' }}>
                         <p style={{ color: '#4ec9b0', fontSize: '12px', fontWeight: 500 }}>
                           VIDEO EMBED
@@ -503,9 +505,10 @@ function Video() {
                           <span style={{ color: '#1e1e1e', fontSize: '10px', fontWeight: 'bold' }}>O</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                            {output.content}
-                          </p>
+                          {/* Use ReactMarkdown to render structured AI responses (headers, lists, etc.) */}
+                          <div style={{ color: '#cccccc', fontSize: '14px', wordBreak: 'break-word' }}>
+                            <ReactMarkdown>{output.content}</ReactMarkdown>
+                          </div>
                           <p
                             className="mt-2"
                             style={{ color: '#808080', fontSize: '11px' }}
@@ -518,6 +521,13 @@ function Video() {
                   )}
                 </div>
               ))
+            )}
+            {/* Show loading spinner while analysis is in progress */}
+            {loading && (
+              <div className="flex items-center justify-center p-4">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+                <span className="ml-3 text-gray-400">Analyzing...</span>
+              </div>
             )}
             <div ref={outputEndRef} />
           </div>
